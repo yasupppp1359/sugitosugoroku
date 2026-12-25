@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>マドリエ大冒険すごろく！～杉戸・春日部スペシャル～</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="matter.min.js"></script>
+</head>
+
+
+  <canvas id="fx-canvas"></canvas>
+
+  <div id="global-controls">
+    <button id="btn-reset-game" class="ctrl-btn ctrl-reset hidden">🔄 最初から</button>
+    <button id="btn-toggle-voice" class="ctrl-btn off">🗣️ 読上:OFF</button>
+    <button id="btn-toggle-se" class="ctrl-btn">🔊 音:ON</button>
+    <button id="btn-toggle-bgm" class="ctrl-btn">🎵 BGM:ON</button>
+  </div>
+
+  <!-- ========== 1. タイトル画面 ========== -->
+  <section id="screen-title" class="screen active">
+    <div class="title-card">
+      <div id="title-logo-wrap">
+        <h1 class="main-title">🪟 マドリエ大冒険すごろく 🪟</h1>
+        <p class="sub-title">～ 杉戸・春日部・東リベ＆VIVANTスペシャル ～</p>
+      </div>
+            <div class="title-buttons">
+        <button id="btn-start-setup" class="btn-primary btn-big">🎮 3〜5人でゲームを始める</button>
+        <button id="btn-resume-game" class="btn-primary btn-big hidden" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 3px 0 #065f46,0 6px 18px rgba(0,0,0,0.28);">▶️ 続きから再開</button>
+        <div class="title-sub-btns">
+
+          <button id="btn-quick-test" class="btn-secondary">⚡ 人間2+CPU2で即テスト</button>
+          <button id="btn-mg-sandbox" class="btn-secondary">🕹️ ミニゲーム単体テスト</button>
+          <button id="btn-ai-settings" class="btn-secondary">🔑 AI設定 (未設定)</button>
+        </div>
+      </div>
+      <p class="hint-text">※スマホ横向き＆全画面で最高に楽しめます！</p>
+    </div>
+  </section>
+
+  <!-- ========== 2. プレイ人数・人間/CPU設定画面 ========== -->
+  <section id="screen-setup" class="screen">
+    <div class="setup-top-bar">
+      <h2>👥 人数＆メンバー設定（3〜5人）</h2>
+      <div class="setup-count-selectors">
+        <div class="count-group">
+          <span>合計人数：</span>
+          <button class="cnt-btn total-cnt-btn" data-val="3">3人</button>
+          <button class="cnt-btn total-cnt-btn active" data-val="4">4人</button>
+          <button class="cnt-btn total-cnt-btn" data-val="5">5人</button>
+        </div>
+        <div class="count-group">
+          <span>うち人間：</span>
+          <div id="human-count-btns" style="display:flex;gap:4px;"></div>
+        </div>
+      </div>
+      <button id="btn-begin-order" class="btn-primary">🎲 順番決めサイコロへ！</button>
+    </div>
+    <div id="setup-grid" class="setup-grid"></div>
+  </section>
+
+  <!-- ========== 2.5 順番決めサイコロ画面 ========== -->
+  <section id="screen-turn-order" class="screen">
+    <div class="order-container">
+      <h2>🎲 順番決めサイコロ！（1〜100）</h2>
+      <p id="order-desc" class="order-desc">数字が大きい人からスタート！</p>
+      <div id="order-grid" class="order-grid"></div>
+      <div class="order-controls">
+        <button id="btn-order-roll" class="btn-primary btn-big">🎲 サイコロを振る！</button>
+        <button id="btn-order-all" class="btn-secondary">⚡ 全員一気に振る</button>
+        <button id="btn-order-start" class="btn-primary btn-big hidden">✨ 30,000円持ってスタート！ ✨</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 3. メインすごろく画面 ========== -->
+  <section id="screen-game" class="screen">
+    <div class="game-layout">
+      <div class="map-area">
+        <div class="top-banner">
+          <div id="stage-badge" class="stage-badge">ゾーン1 (1〜50マス)</div>
+          <div id="turn-banner" class="turn-banner">○○の番です！</div>
+          <button id="btn-zoom-toggle" class="btn-small">🔍 全体マップ</button>
+        </div>
+
+        <div id="map-viewport" class="map-viewport">
+          <div id="map-world" class="map-world">
+            <svg id="map-lines" class="map-lines"></svg>
+            <div id="map-tiles" class="map-tiles"></div>
+            <div id="map-tokens" class="map-tokens"></div>
+          </div>
+        </div>
+
+        <div id="action-panel" class="action-panel">
+          <div id="dice-display" class="dice-display">🎲</div>
+          <div id="action-info" class="action-info">
+            <div id="action-msg" class="action-msg">サイコロを振ってね！</div>
+            <div id="action-buttons" class="action-buttons"></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="status-sidebar">
+        <div class="sidebar-header"><h3>💰 プレイヤー状況</h3></div>
+        <div id="status-list" class="status-list"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== 4. エンディングコメント画面（2分→自動結果へ） ========== -->
+  <section id="screen-ending" class="screen">
+    <div class="ending-container">
+      <h2>🎊 全員ゴール！！ 🎊</h2>
+      <p class="ending-sub">マドリエ株(+20%)・ノリコイン(+30%)を精算し、最終順位を集計中です…</p>
+      <div id="ending-navigator" class="result-navigator">
+        <div id="end-avatar" class="nav-avatar">🕵️</div>
+        <div class="nav-bubble">
+          <div id="end-text" class="nav-text">……</div>
+          <div id="end-timer" class="nav-timer">結果発表まで… あと 2:00</div>
+        </div>
+      </div>
+      <div id="ending-waiting-note" style="font-size:13px;color:#78350f;font-weight:bold;">
+        ※2分間の振り返りトークが終わると、自動で最終結果発表に切り替わります！
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 5. 最終結果発表画面 ========== -->
+  <section id="screen-result" class="screen">
+    <div class="result-container">
+      <h1>🏆 最終結果発表 🏆</h1>
+      <p class="result-sub">順位特典 ＋ マドリエ株(+20%) ＋ ノリコイン(+30%) 精算後の最終資産です！</p>
+      <div id="result-podium" class="result-podium"></div>
+      <div class="result-footer"><button id="btn-back-title" class="btn-primary btn-big">🏠 タイトルに戻る</button></div>
+    </div>
+  </section>
+
+  <!-- ========== モーダル各種 ========== -->
+  <div id="modal-event" class="modal hidden">
+    <div id="event-card" class="event-card">
+      <div id="event-type-badge" class="event-type-badge">プラスマス！</div>
+      <div id="event-icon" class="event-icon">💰</div>
+      <h2 id="event-title" class="event-title">タイトル</h2>
+      <p id="event-desc" class="event-desc">ここに内容が大きく表示されます。</p>
+      <div id="event-effect-val" class="event-effect-val">+3,000円</div>
+      <button id="btn-event-ok" class="btn-primary btn-big">OK！次へ</button>
+    </div>
+  </div>
+
+  <div id="modal-invest" class="modal hidden">
+    <div class="invest-card">
+      <h2>🏦 証券会社マス！</h2>
+      <p id="invest-player-info" class="invest-team-info">所持金：30,000円</p>
+      <p class="invest-desc">マドリエ株かノリコインを <b>10,000円分</b> 購入できます！（ゴール時：株+20% / コイン+30%）</p>
+      <div class="invest-choices">
+        <button id="btn-buy-stock" class="invest-btn stock"><span class="inv-emoji">🪟</span><span class="inv-name">マドリエ株を購入</span><span class="inv-price">10,000円</span></button>
+        <button id="btn-buy-coin" class="invest-btn coin"><span class="inv-emoji">🪙</span><span class="inv-name">ノリコインを購入</span><span class="inv-price">10,000円</span></button>
+        <button id="btn-buy-none" class="invest-btn none"><span class="inv-emoji">🙅</span><span class="inv-name">今回は購入しない</span><span class="inv-price">0円</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-ai-key" class="modal hidden">
+    <div class="event-card" style="border-color:#2563eb;max-width:560px;">
+      <div class="event-icon">🤖</div>
+      <h2 class="event-title" style="color:#1d4ed8;">リアルタイムAI設定 (Gemini)</h2>
+      <p style="font-size:13px;font-weight:bold;color:#475569;margin-bottom:10px;">
+        Google AI Studioで取得したGemini APIキーを入力すると、AIハヤトがお絵描き・しりとり・モノマネをリアルタイム判定します！<br>
+        （※キーはこのスマホ内にのみ安全に保存されます）
+      </p>
+      <input type="password" id="input-gemini-key" placeholder="AQ...." style="width:100%;padding:8px 10px;border:2px solid #94a3b8;border-radius:10px;font-size:14px;margin-bottom:10px;">
+      <div id="ai-key-status" style="font-size:13px;font-weight:bold;margin-bottom:12px;color:#059669;"></div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button id="btn-ai-save" class="btn-primary">💾 保存＆テスト</button>
+        <button id="btn-ai-clear" class="btn-secondary">🗑️ キー消去</button>
+        <button id="btn-ai-close" class="btn-secondary">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-reset-confirm" class="modal hidden">
+    <div class="event-card" style="border-color:#dc2626;max-width:480px;">
+      <div class="event-icon">🔄</div>
+      <h2 class="event-title" style="color:#dc2626;">最初からやり直しますか？</h2>
+      <p class="event-desc">現在のゲームの進行状況はリセットされ、タイトル画面に戻ります。</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <button id="btn-reset-yes" class="btn-primary">はい、最初から</button>
+        <button id="btn-reset-no" class="btn-secondary">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-minigame" class="mg-overlay hidden"><div id="mg-container" class="mg-container"></div></div>
+
+  <div id="modal-mg-sandbox" class="modal hidden">
+    <div class="sandbox-card">
+      <h2>🕹️ ミニゲーム単体テスト</h2>
+      <p>個人戦・対決ミニゲームをすぐにテストできます</p>
+      <div id="sandbox-list" class="sandbox-list"></div>
+      <button id="btn-close-sandbox" class="btn-secondary">閉じる</button>
+    </div>
+  </div>
+
+  <script src="assets.js"></script>
+  <script src="ai_helper.js"></script>
+  <script src="comments.js"></script>
+  <script src="main.js"></script>
+        <script src="mg_draw.js"></script>
+  <script src="mg_hint_ai.js"></script>
+  <script src="mg_timer_battle.js"></script>
+  <script src="mg_monomane_solo.js"></script>
+
+  <script src="mg_sash_memo.js"></script>
+  <script src="mg_bowl_solo.js"></script>
+  <script src="mg_sash_stack.js"></script>
+  <script src="mg_batting_solo.js"></script>
+  <script src="mg_bowl_battle.js"></script>
+  <script src="mg_draw_battle.js"></script>
+ 
+</body>
+</html>

@@ -155,20 +155,25 @@ window.MiniGames.hint_ai = function(container, context, onComplete) {
   async function judgeHintsWithAI() {
     timerEl.textContent = 'AI推理中…';
     aiMsg.textContent = '🤖 AIハヤトが3つのヒントを聴いてお題を推理中…';
-    AssetManager.playSE('fanfare');
+    AssetManager.playSE('step');
 
-    try {
+        try {
       const parts = [{
-        text: `お正月番組のツンデレMC「AIハヤト」です。3つの音声ヒントを聴き、何の言葉か日本語で可能性が高い順に1〜3位を答えてください。
-また、正解のお題「${topic}」をヒント内で直接言ってしまっていたら foul: true にしてください（言っていなければ false）。
-1〜3位の中に「${topic}」（同義・表記ゆれ含む）があればその順位を rank（1,2,3、なければ0）に入れ、ツンデレ一言（25文字以内）を返してください。
-JSONのみ：{"hints":["ヒント1要約","ヒント2要約","ヒント3要約"],"candidates":["1位","2位","3位"],"rank":1,"foul":false,"comment":"ツンデレ一言"}`
+        text: `お正月番組の毒舌MC「AIハヤト」（基本は辛口ブラックジョーク、たまに照れデレ）です。正解は秘密だ。3つの音声ヒントを純粋に聴き、何の言葉か日本語で可能性が高い順に1〜3位をガチ推理せよ。またヒント内で話者が言った言葉を要約せよ。
+JSONのみ：{"hints":["ヒント1","ヒント2","ヒント3"],"candidates":["1位","2位","3位"],"comment":"辛口一言(25文字以内)"}`
       }];
       recordings.forEach(a => parts.push({ inlineData: { mimeType: a.mimeType, data: a.base64 } }));
 
-      const res = await AIHelper.callGemini(parts, true, { timeoutMs: 12000 });
+      const res = await AIHelper.callGemini(parts, true, { timeoutMs: 9000 });
       const cands = Array.isArray(res.candidates) ? res.candidates : ['？', '？', '？'];
-      const rank = res.foul ? 0 : (typeof res.rank === 'number' ? res.rank : 0);
+      const hintsSpoken = Array.isArray(res.hints) ? res.hints.join(' ') : '';
+
+      // 禁句（お題そのものを言ったか）＆1〜3位一致の爆速判定
+      const checkPrompt = `正解「${topic}」。ヒント発言「${hintsSpoken}」に正解そのものが含まれていれば foul:true。AI推理1位「${cands[0]||''}」2位「${cands[1]||''}」3位「${cands[2]||''}」の中に正解と同義・表記ゆれがあればその順位(1〜3、なければ0)を rank に入れよ。JSONのみ：{"foul":false,"rank":1}`;
+      const chk = await AIHelper.callGemini([{ text: checkPrompt }], true, { timeoutMs: 5000 });
+      const rank = chk.foul ? 0 : (typeof chk.rank === 'number' ? chk.rank : 0);
+      res.foul = !!chk.foul;
+
       const reward = rank === 1 ? reward1st : (rank === 2 || rank === 3) ? rewardTop3 : 0;
       const success = reward > 0;
 

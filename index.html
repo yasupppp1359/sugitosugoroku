@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>マドリエ大冒険すごろく！～杉戸・春日部スペシャル～</title>
-  <link rel="stylesheet" href="style.css">
+  <title>マドリエ大冒険すごろく！～杉戸・春日部スペシャル～</title>
+  <link rel="stylesheet" href="style.css?v=4">
   <script src="matter.min.js"></script>
 </head>
-
+<body>
 
   <canvas id="fx-canvas"></canvas>
 
@@ -25,11 +25,10 @@
         <h1 class="main-title">🪟 マドリエ大冒険すごろく 🪟</h1>
         <p class="sub-title">～ 杉戸・春日部・東リベ＆VIVANTスペシャル ～</p>
       </div>
-            <div class="title-buttons">
+      <div class="title-buttons">
         <button id="btn-start-setup" class="btn-primary btn-big">🎮 3〜5人でゲームを始める</button>
         <button id="btn-resume-game" class="btn-primary btn-big hidden" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 3px 0 #065f46,0 6px 18px rgba(0,0,0,0.28);">▶️ 続きから再開</button>
         <div class="title-sub-btns">
-
           <button id="btn-quick-test" class="btn-secondary">⚡ 人間2+CPU2で即テスト</button>
           <button id="btn-mg-sandbox" class="btn-secondary">🕹️ ミニゲーム単体テスト</button>
           <button id="btn-ai-settings" class="btn-secondary">🔑 AI設定 (未設定)</button>
@@ -161,15 +160,30 @@
     </div>
   </div>
 
+    <div id="modal-angel-devil" class="modal hidden">
+    <div id="ad-card" class="event-card">
+      <div id="ad-badge" class="event-type-badge">✨ 同伴キャラ抽選会！</div>
+      <div id="ad-icon" class="event-icon">👼 ❓ 😈</div>
+      <h2 id="ad-title" class="event-title">タイトル</h2>
+      <p id="ad-desc" class="event-desc">説明文</p>
+      <div id="ad-roulette-box" class="ad-roulette-box">🎲</div>
+      <div style="display:flex;justify-content:center;gap:10px;">
+        <button id="ad-btn-spin" class="btn-primary btn-big">🎰 回す！</button>
+        <button id="ad-btn-ok" class="btn-primary btn-big hidden">OK！</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-ai-key" class="modal hidden">
+
     <div class="event-card" style="border-color:#2563eb;max-width:560px;">
       <div class="event-icon">🤖</div>
       <h2 class="event-title" style="color:#1d4ed8;">リアルタイムAI設定 (Gemini)</h2>
       <p style="font-size:13px;font-weight:bold;color:#475569;margin-bottom:10px;">
-        Google AI Studioで取得したGemini APIキーを入力すると、AIハヤトがお絵描き・しりとり・モノマネをリアルタイム判定します！<br>
-        （※キーはこのスマホ内にのみ安全に保存されます）
+        Google AI Studioで取得したGemini APIキーを入力すると、AIハヤトがお絵描き・3ヒント連想・モノマネをリアルタイム判定します！<br>
+        （※キーはこの端末内にのみ安全に保存されます）
       </p>
-      <input type="password" id="input-gemini-key" placeholder="AQ...." style="width:100%;padding:8px 10px;border:2px solid #94a3b8;border-radius:10px;font-size:14px;margin-bottom:10px;">
+      <input type="password" id="input-gemini-key" placeholder="AIza..." style="width:100%;padding:8px 10px;border:2px solid #94a3b8;border-radius:10px;font-size:14px;margin-bottom:10px;">
       <div id="ai-key-status" style="font-size:13px;font-weight:bold;margin-bottom:12px;color:#059669;"></div>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
         <button id="btn-ai-save" class="btn-primary">💾 保存＆テスト</button>
@@ -202,21 +216,20 @@
     </div>
   </div>
 
-  <script src="assets.js"></script>
-  <script src="ai_helper.js"></script>
-  <script src="comments.js"></script>
-  <script src="main.js"></script>
-        <script src="mg_draw.js"></script>
-  <script src="mg_hint_ai.js"></script>
-  <script src="mg_timer_battle.js"></script>
-  <script src="mg_monomane_solo.js"></script>
+  <script src="assets.js?v=4"></script>
+  <script src="ai_helper.js?v=4"></script>
+  <script src="comments.js?v=4"></script>
+  <script src="main.js?v=4"></script>
+  <script src="mg_draw_solo.js?v=3"></script>
+  <script src="mg_hint_ai.js?v=3"></script>
+  <script src="mg_timer_battle.js?v=3"></script>
+  <script src="mg_monomane_solo.js?v=3"></script>
+  <script src="mg_sash_memo.js?v=3"></script>
+  <script src="mg_bowl_solo.js?v=3"></script>
+  <script src="mg_sash_stack.js?v=3"></script>
+  <script src="mg_batting_solo.js?v=3"></script>
+  <script src="mg_bowl_battle.js?v=3"></script>
+  <script src="mg_draw_battle.js?v=4"></script>
 
-  <script src="mg_sash_memo.js"></script>
-  <script src="mg_bowl_solo.js"></script>
-  <script src="mg_sash_stack.js"></script>
-  <script src="mg_batting_solo.js"></script>
-  <script src="mg_bowl_battle.js"></script>
-  <script src="mg_draw_battle.js"></script>
- 
 </body>
 </html>

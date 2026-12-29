@@ -12,10 +12,12 @@ const SoloSugoroku = (() => {
     tiles: [],
     turnIdx: 0,
     isBusy: false,
-    zoomOverview: false,
+        zoomOverview: false,
     passed50Announced: false,
-    goalCount: 0
+    goalCount: 0,
+    companion: { active: false, type: 'angel', playerIdx: -1, count: 4 }
   };
+
 
   const PLAYER_COLORS = ['#dc2626', '#2563eb', '#059669', '#d97706', '#7c3aed'];
 
@@ -43,11 +45,13 @@ const SoloSugoroku = (() => {
   function saveGame() {
     if (state.phase !== 'game') return;
     try {
-      const data = {
+            const data = {
         totalCount: state.totalCount, humanCount: state.humanCount,
         players: state.players, tiles: state.tiles, turnIdx: state.turnIdx,
-        passed50Announced: state.passed50Announced, goalCount: state.goalCount
+        passed50Announced: state.passed50Announced, goalCount: state.goalCount,
+        companion: state.companion
       };
+
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
       updateResumeButton();
     } catch (e) {}
@@ -85,8 +89,10 @@ const SoloSugoroku = (() => {
       state.totalCount = d.totalCount || 4; state.humanCount = d.humanCount || 2;
       state.players = d.players || []; state.tiles = d.tiles || [];
       state.turnIdx = d.turnIdx || 0;
-      state.passed50Announced = !!d.passed50Announced; state.goalCount = d.goalCount || 0;
+            state.passed50Announced = !!d.passed50Announced; state.goalCount = d.goalCount || 0;
+      state.companion = d.companion || { active: false, type: 'angel', playerIdx: -1, count: 4 };
       state.isBusy = false; state.zoomOverview = false;
+
       showScreen('screen-game');
       renderMap();
       renderStatusSidebar();
@@ -250,18 +256,20 @@ const SoloSugoroku = (() => {
     AssetManager.stopSpeak();
     resetDecks();
 
-    ['modal-event', 'modal-invest', 'modal-reset-confirm', 'modal-mg-sandbox', 'modal-minigame', 'modal-ai-key']
+        ['modal-event', 'modal-invest', 'modal-reset-confirm', 'modal-mg-sandbox', 'modal-minigame', 'modal-ai-key', 'modal-angel-devil']
       .forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
 
-        state.phase = 'title';
+    state.phase = 'title';
     state.players = [];
     state.turnIdx = 0;
     state.isBusy = false;
     state.goalCount = 0;
     state.passed50Announced = false;
+    state.companion = { active: false, type: 'angel', playerIdx: -1, count: 4 };
+
     clearSave();
     showScreen('screen-title');
   }
@@ -503,6 +511,8 @@ const SoloSugoroku = (() => {
     state.zoomOverview = false;
     state.passed50Announced = false;
     state.goalCount = 0;
+    state.companion = { active: false, type: 'angel', playerIdx: -1, count: 4 };
+
 
     showScreen('screen-game');
     renderMap();
@@ -706,12 +716,21 @@ const SoloSugoroku = (() => {
         (idx === state.turnIdx ? ' is-turn' : '') +
         (p.goalRank > 0 ? ' is-goal' : '');
 
+            let compHtml = '';
+      if (state.companion.active && state.companion.playerIdx === idx) {
+        const isAng = state.companion.type === 'angel';
+        const ico = AssetManager.getCharHTML(isAng ? 'angel' : 'devil', isAng ? '👼' : '😈', 22);
+        compHtml = `<div class="companion-banner ${isAng ? 'is-angel' : 'is-devil'}"><span>${ico} ${isAng ? 'エンジェル同伴' : 'デビル同伴'}</span><span>あと ${state.companion.count}回</span></div>`;
+      }
+
       const moneyDisp = p.hideMoney ? '？？？円' : `${p.money.toLocaleString()}円`;
       const stockDisp = p.hideMoney ? '？？？' : `${p.stock.toLocaleString()}円`;
       const coinDisp  = p.hideMoney ? '？？？' : `${p.coin.toLocaleString()}円`;
 
       card.innerHTML = `
+        ${compHtml}
         <div class="p-stat-head">
+
           <div class="p-stat-left">
             <div class="stat-avatar" style="background:${tk.bg};">${AssetManager.renderTokenHTML(p.tokenId, 24)}</div>
             <div style="min-width:0;">
@@ -777,17 +796,20 @@ const SoloSugoroku = (() => {
       return;
     }
 
-    if (p.restTurns > 0) {
+        if (p.restTurns > 0) {
       state.isBusy = true;
       p.restTurns--;
       renderStatusSidebar();
+      const isCompRest = (state.companion.active && state.companion.playerIdx === state.turnIdx);
       showEventPopup({
         type: 'negative', badge: '1回休み！', icon: '💤',
         title: `${p.name} はお休みタイム…`,
-        desc: `このターンはしっかり休憩します！`,
+        desc: isCompRest
+          ? `このターンは休憩します！（※同伴キャラのカウントは1進みます）`
+          : `このターンはしっかり休憩します！`,
         effectText: '1回休み',
         autoMs: p.isCpu ? 1300 : 0,
-        onOk: () => finishTurn(false)
+        onOk: () => finishTurn(false, { restedTurn: true, wasCompOwner: isCompRest })
       });
       return;
     }
@@ -834,15 +856,20 @@ const SoloSugoroku = (() => {
     }, 60);
   }
 
-  function moveCurrentPlayer(steps) {
+    function moveCurrentPlayer(steps) {
     const p = state.players[state.turnIdx];
     const before50 = !state.passed50Announced;
+    const isCompOwnerOnStart = (!before50 && state.companion.active && state.companion.playerIdx === state.turnIdx);
+    const hasActiveCompElsewhere = (!before50 && state.companion.active && state.companion.playerIdx !== state.turnIdx && state.companion.playerIdx >= 0);
+    let compDestIdx = null;
     let remaining = steps;
     let dir = 1;
 
     function stepOnce() {
       if (remaining <= 0) {
-        handleLandedTile(p.pos);
+        if (compDestIdx !== null) state.companion.playerIdx = compDestIdx;
+        const turnMeta = { rolledDice: true, wasCompOwner: isCompOwnerOnStart, compDestIdx };
+        handleLandedTile(p.pos, turnMeta);
         return;
       }
 
@@ -856,6 +883,13 @@ const SoloSugoroku = (() => {
         }
         p.pos = Math.max(51, p.pos + dir);
         remaining--;
+        if (isCompOwnerOnStart) {
+          const met = state.players.find((o, idx) => idx !== state.turnIdx && o.goalRank === 0 && o.pos === p.pos);
+          if (met) compDestIdx = met.id;
+        } else if (hasActiveCompElsewhere) {
+          const owner = state.players[state.companion.playerIdx];
+          if (owner && owner.goalRank === 0 && owner.pos === p.pos) compDestIdx = state.turnIdx;
+        }
       }
 
       AssetManager.playSE('step');
@@ -868,6 +902,7 @@ const SoloSugoroku = (() => {
     setTimeout(stepOnce, 220);
   }
 
+
   function teleportOnly(player, targetPos) {
     const minP = !state.passed50Announced ? 0 : 50;
     const maxP = !state.passed50Announced ? 50 : 150;
@@ -878,10 +913,10 @@ const SoloSugoroku = (() => {
     updateCamera();
   }
 
-  function handleLandedTile(tileId) {
+    function handleLandedTile(tileId, turnMeta = {}) {
     const p = state.players[state.turnIdx];
     const tile = state.tiles[tileId];
-    if (!tile) { finishTurn(); return; }
+    if (!tile) { finishTurn(false, turnMeta); return; }
 
     if (!state.passed50Announced && tileId >= 50) {
       p.pos = 50;
@@ -894,7 +929,7 @@ const SoloSugoroku = (() => {
         desc: `全員が50マスに集まるまで待機！次の番から毎回 +10,000円 貰えます！`,
         effectText: '50マス到着！',
         autoMs: p.isCpu ? 1500 : 0,
-        onOk: () => finishTurn(true)
+        onOk: () => finishTurn(true, turnMeta)
       });
       return;
     }
@@ -909,6 +944,11 @@ const SoloSugoroku = (() => {
       p.money += bonus;
       p.hideMoney = true;
 
+      if (state.goalCount === 1 && state.companion.active) {
+        state.companion.active = false;
+        state.companion.playerIdx = -1;
+      }
+
       AssetManager.playSE('fanfare');
       AssetManager.triggerFX('confetti');
       renderStatusSidebar();
@@ -918,7 +958,7 @@ const SoloSugoroku = (() => {
         desc: `${bonus > 0 ? `順位特典 +${bonus.toLocaleString()}円 を獲得！` : 'ゴールお疲れさま！'}\n※最終発表まで所持金は「？？？円」に伏せられます！`,
         effectText: bonus > 0 ? `順位特典 +${bonus.toLocaleString()}円` : 'GOAL!!',
         autoMs: p.isCpu ? 1600 : 0,
-        onOk: () => finishTurn(true)
+        onOk: () => finishTurn(true, turnMeta)
       });
       return;
     }
@@ -927,7 +967,7 @@ const SoloSugoroku = (() => {
     const inZ2 = tileId >= 51 && tileId <= 100;
     const autoWait = p.isCpu ? 1500 : 0;
 
-    switch (tile.type) {
+        switch (tile.type) {
       case 'plus': {
         let amt = 0;
         if (inZ1) amt = 2000 + Math.floor(Math.random() * 7) * 500;
@@ -941,7 +981,7 @@ const SoloSugoroku = (() => {
         showEventPopup({
           type: 'positive', badge: 'プラスマス！', icon: '💰',
           title: `${p.name} ラッキー！`, desc: msg, effectText: `+${amt.toLocaleString()}円`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -959,7 +999,7 @@ const SoloSugoroku = (() => {
         showEventPopup({
           type: 'negative', badge: 'マイナスマス…', icon: '💸',
           title: `${p.name} ショック！`, desc: msg, effectText: `-${amt.toLocaleString()}円`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -981,7 +1021,7 @@ const SoloSugoroku = (() => {
           type: 'happening', badge: '横取りマス！', icon: '🦝',
           title: `${target.name} から ${amt.toLocaleString()}円 横取り！`,
           desc: msg, effectText: `${target.name} → +${amt.toLocaleString()}円`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1001,7 +1041,7 @@ const SoloSugoroku = (() => {
             const minP = inZ1 ? 0 : 51;
             const maxP = inZ1 ? 49 : 100;
             teleportOnly(p, Math.max(minP, Math.min(maxP, p.pos + delta)));
-            finishTurn();
+            finishTurn(false, turnMeta);
           }
         });
         break;
@@ -1015,7 +1055,7 @@ const SoloSugoroku = (() => {
         showEventPopup({
           type: 'negative', badge: '1回休みマス！', icon: '💤',
           title: `${p.name} お休み…`, desc: msg, effectText: '次回1回休み',
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1033,17 +1073,17 @@ const SoloSugoroku = (() => {
           title: `${isStock ? 'マドリエ株' : 'ノリコイン'} をゲット！`,
           desc: msg,
           effectText: `+${amt.toLocaleString()}円分`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
 
       case 'invest':
-        handleInvestTile(p);
+        handleInvestTile(p, turnMeta);
         break;
 
       case 'minigame':
-        handleSoloMinigameTile(p);
+        handleSoloMinigameTile(p, turnMeta);
         break;
 
       case 'stock_up': {
@@ -1056,7 +1096,7 @@ const SoloSugoroku = (() => {
           type: 'positive', badge: 'マドリエ株 上昇！', icon: '📈',
           title: `${p.name} の株が ${pct}% アップ！`,
           desc: msg, effectText: `株 +${pct}%`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1071,7 +1111,7 @@ const SoloSugoroku = (() => {
           type: 'negative', badge: 'マドリエ株 下落…', icon: '📉',
           title: `${p.name} の株が ${pct}% ダウン…`,
           desc: msg, effectText: `株 -${pct}%`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1086,7 +1126,7 @@ const SoloSugoroku = (() => {
           type: 'positive', badge: 'ノリコイン 上昇！', icon: '🪙',
           title: `${p.name} のコインが ${pct}% アップ！`,
           desc: msg, effectText: `コイン +${pct}%`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1101,7 +1141,7 @@ const SoloSugoroku = (() => {
           type: 'negative', badge: 'ノリコイン 下落…', icon: '🪨',
           title: `${p.name} のコインが ${pct}% ダウン…`,
           desc: msg, effectText: `コイン -${pct}%`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1117,7 +1157,7 @@ const SoloSugoroku = (() => {
           type: 'happening', badge: '全員から横取り！', icon: '😈',
           title: `${p.name} が全員から5,000円ずつ徴収！`,
           desc: msg, effectText: `+${sum.toLocaleString()}円`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1140,7 +1180,7 @@ const SoloSugoroku = (() => {
           title: `他の全員からマドリエ株を1,000円分ずつ回収！`,
           desc: `${msg}（※足りない人からはある分だけ回収）合計 ${sum.toLocaleString()}円分ゲット！`,
           effectText: `株 +${sum.toLocaleString()}円分`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
@@ -1163,17 +1203,18 @@ const SoloSugoroku = (() => {
           title: `他の全員からノリコインを1,000円分ずつ吸収！`,
           desc: `${msg} 合計 ${sum.toLocaleString()}円分ゲット！`,
           effectText: `コイン +${sum.toLocaleString()}円分`,
-          autoMs: autoWait, onOk: () => finishTurn()
+          autoMs: autoWait, onOk: () => finishTurn(false, turnMeta)
         });
         break;
       }
 
       default:
-        finishTurn();
+        finishTurn(false, turnMeta);
     }
   }
 
-  function handleInvestTile(p) {
+
+    function handleInvestTile(p, turnMeta = {}) {
     if (p.money < 10000) {
       AssetManager.playSE('button');
       showEventPopup({
@@ -1181,7 +1222,7 @@ const SoloSugoroku = (() => {
         title: `${p.name} 資金不足…`,
         desc: `株やコイン（10,000円）を買いたいけれど、所持金が足りないため見送りました！`,
         effectText: '購入せず',
-        autoMs: p.isCpu ? 1200 : 0, onOk: () => finishTurn()
+        autoMs: p.isCpu ? 1200 : 0, onOk: () => finishTurn(false, turnMeta)
       });
       return;
     }
@@ -1201,7 +1242,7 @@ const SoloSugoroku = (() => {
       showEventPopup({
         type: 'positive', badge: '証券会社マス', icon: '🏦',
         title, desc: `手堅く資産を運用しています！`, effectText: eff,
-        autoMs: 1300, onOk: () => finishTurn()
+        autoMs: 1300, onOk: () => finishTurn(false, turnMeta)
       });
       return;
     }
@@ -1214,31 +1255,30 @@ const SoloSugoroku = (() => {
     document.getElementById('btn-buy-stock').onclick = () => {
       modal.classList.add('hidden');
       p.money -= 10000; p.stock += 10000;
-      AssetManager.playSE('plus'); renderStatusSidebar(); finishTurn();
+      AssetManager.playSE('plus'); renderStatusSidebar(); finishTurn(false, turnMeta);
     };
     document.getElementById('btn-buy-coin').onclick = () => {
       modal.classList.add('hidden');
       p.money -= 10000; p.coin += 10000;
-      AssetManager.playSE('plus'); renderStatusSidebar(); finishTurn();
+      AssetManager.playSE('plus'); renderStatusSidebar(); finishTurn(false, turnMeta);
     };
     document.getElementById('btn-buy-none').onclick = () => {
       modal.classList.add('hidden');
-      AssetManager.playSE('button'); finishTurn();
+      AssetManager.playSE('button'); finishTurn(false, turnMeta);
     };
   }
 
    // ★個人ミニゲーム（AI系40% / アクション・暗記系60%）
-  function handleSoloMinigameTile(p) {
-        const isSpecial = Math.random() < 0.40;
+  function handleSoloMinigameTile(p, turnMeta = {}) {
+    const isSpecial = Math.random() < 0.40;
     const gameId = isSpecial
       ? drawFromDeck('solo_special_mgs', ['draw_solo', 'monomane_solo', 'hint_ai'])
       : drawFromDeck('solo_classic_mgs', ['sash_memo', 'bowl_solo', 'sash_stack', 'batting_solo']);
 
-
-
     if (p.isCpu) {
       const win = Math.random() < 0.62;
-      const prizePool = [3000, 5000, 7000, 10000];
+            const prizePool = new Array(3000, 5000, 7000, 10000);
+
       const reward = win ? prizePool[Math.floor(Math.random() * prizePool.length)] : 0;
       p.money += reward;
       renderStatusSidebar();
@@ -1249,7 +1289,7 @@ const SoloSugoroku = (() => {
         title: `${p.name}（CPU）のチャレンジ！`,
         desc: win ? `見事ミニゲームを攻略して賞金をゲット！` : `今回は惜しくも失敗したようだ…`,
         effectText: win ? `+${reward.toLocaleString()}円` : '+0円',
-        autoMs: 1400, onOk: () => finishTurn()
+        autoMs: 1400, onOk: () => finishTurn(false, turnMeta)
       });
       return;
     }
@@ -1266,7 +1306,7 @@ const SoloSugoroku = (() => {
           title: `${p.name} おめでとう！`,
           desc: (res && res.message) || `見事賞金を獲得しました！`,
           effectText: `+${reward.toLocaleString()}円`,
-          onOk: () => finishTurn()
+          onOk: () => finishTurn(false, turnMeta)
         });
       } else {
         AssetManager.playSE('minus');
@@ -1275,13 +1315,14 @@ const SoloSugoroku = (() => {
           title: `${p.name} 残念！`,
           desc: (res && res.message) || `今回は賞金獲得ならず！`,
           effectText: '+0円',
-          onOk: () => finishTurn()
+          onOk: () => finishTurn(false, turnMeta)
         });
       }
     });
   }
 
-  function finishTurn(skipSudden = false) {
+
+    function finishTurn(skipSudden = false, turnMeta = {}) {
     if (state.phase !== 'game') return;
 
     if (!state.passed50Announced && state.players.every(p => p.goal50)) {
@@ -1292,11 +1333,11 @@ const SoloSugoroku = (() => {
       showEventPopup({
         type: 'happening', badge: '全員50マス到着！！', icon: '🚀',
         title: 'ゾーン2（51〜100マス）へ突入！',
-        desc: `証券会社や個人ミニゲームが登場するぞ！さあ後半戦スタート！`,
+        desc: `証券会社や個人ミニゲーム、さらに「エンジェル＆デビル」が登場するぞ！`,
         effectText: '51〜100解禁！',
         onOk: () => {
           state.turnIdx = (state.turnIdx + 1) % state.players.length;
-          prepareTurn();
+          runCompanionDrawRoulette(() => prepareTurn());
         }
       });
       return;
@@ -1307,14 +1348,147 @@ const SoloSugoroku = (() => {
       return;
     }
 
+    if (state.companion.active && (turnMeta.rolledDice || turnMeta.restedTurn)) {
+      if (turnMeta.compDestIdx !== null && turnMeta.compDestIdx !== undefined) {
+        const destP = state.players[turnMeta.compDestIdx];
+        const isAng = state.companion.type === 'angel';
+        const actionLabel = turnMeta.wasCompOwner ? '擦り付け・移動！' : 'すれ違い奪取！';
+        renderStatusSidebar();
+        AssetManager.playSE('happening');
+        showEventPopup({
+          type: 'happening',
+          badge: isAng ? `👼 エンジェル${actionLabel}` : `😈 デビル${actionLabel}`,
+          icon: isAng ? '👼' : '😈',
+          title: `${destP.name} に${isAng ? 'エンジェル' : 'デビル'}が移った！`,
+          desc: `すれ違いにより、残りカウント「${state.companion.count}」のまま ${destP.name} へ移動しました！`,
+          effectText: `残り ${state.companion.count}回`,
+          autoMs: destP.isCpu ? 1500 : 0,
+          onOk: () => proceedToSudden(skipSudden)
+        });
+        return;
+      } else if (turnMeta.wasCompOwner) {
+        state.companion.count = Math.max(0, state.companion.count - 1);
+        renderStatusSidebar();
+        if (state.companion.count === 0) {
+          runCompanionRouletteEvent(() => proceedToSudden(skipSudden));
+          return;
+        }
+      }
+    }
+
+    proceedToSudden(skipSudden);
+  }
+
+  function proceedToSudden(skipSudden) {
+    if (state.players.every(p => p.goalRank > 0)) {
+      startEndingSequence();
+      return;
+    }
     const curP = state.players[state.turnIdx];
     if (!skipSudden && curP.pos >= 101 && !curP.goalRank && Math.random() < 0.20) {
       triggerZone3SuddenEvent();
       return;
     }
-
     state.turnIdx = (state.turnIdx + 1) % state.players.length;
     prepareTurn();
+  }
+
+  function runCompanionDrawRoulette(onDone) {
+    if (state.goalCount > 0) { if (onDone) onDone(); return; }
+    const modal = document.getElementById('modal-angel-devil'), card = document.getElementById('ad-card');
+    const badge = document.getElementById('ad-badge'), icon = document.getElementById('ad-icon');
+    const title = document.getElementById('ad-title'), desc = document.getElementById('ad-desc'), box = document.getElementById('ad-roulette-box');
+    const spinBtn = document.getElementById('ad-btn-spin'), okBtn = document.getElementById('ad-btn-ok');
+
+    card.className = 'event-card fx-happening';
+    badge.textContent = '✨ 同伴キャラ抽選会！'; badge.style.background = '#7c3aed';
+    icon.innerHTML = `${AssetManager.getCharHTML('angel', '👼', 54)} ❓ ${AssetManager.getCharHTML('devil', '😈', 54)}`;
+    title.textContent = 'エンジェル or デビル、誰に付く！？';
+    desc.textContent = '全プレイヤーからランダムで同伴相手＆種類（3〜4回）が決定！';
+    box.textContent = '🎲 ボタンを押して抽選！';
+    spinBtn.textContent = '🎰 同伴ルーレットを回す！';
+    spinBtn.classList.remove('hidden'); okBtn.classList.add('hidden'); modal.classList.remove('hidden');
+
+    spinBtn.onclick = () => {
+      spinBtn.classList.add('hidden');
+      let ticks = 0;
+      const timer = setInterval(() => {
+        AssetManager.playSE('dice');
+        const rndP = state.players[Math.floor(Math.random() * state.players.length)];
+        box.textContent = `${Math.random() < 0.5 ? '👼エンジェル' : '😈デビル'} → ${rndP.name}`;
+        if (++ticks >= 14) {
+          clearInterval(timer);
+          const chosenIdx = Math.floor(Math.random() * state.players.length);
+          const chosenType = Math.random() < 0.5 ? 'angel' : 'devil';
+          const initCount = 3 + Math.floor(Math.random() * 2);
+          state.companion = { active: true, type: chosenType, playerIdx: chosenIdx, count: initCount };
+          const isAng = chosenType === 'angel';
+          card.className = `event-card ${isAng ? 'fx-angel' : 'fx-devil'}`;
+          icon.innerHTML = AssetManager.getCharHTML(chosenType, isAng ? '👼' : '😈', 76);
+          title.textContent = `${state.players[chosenIdx].name} に決定！！`;
+          desc.textContent = isAng ? `カウント0で持ち現金の5〜20%が最大3倍になる大天使！` : `カウント0で強制ギャンブルの小悪魔！すれ違って擦り付けろ！`;
+          box.textContent = `${isAng ? '👼 エンジェル' : '😈 デビル'} × ${state.players[chosenIdx].name}（${initCount}回）`;
+          AssetManager.playSE(isAng ? 'fanfare' : 'alert'); renderStatusSidebar();
+          okBtn.textContent = 'OK！ゲームへ'; okBtn.classList.remove('hidden');
+          okBtn.onclick = () => { AssetManager.playSE('button'); modal.classList.add('hidden'); if (onDone) onDone(); };
+        }
+      }, 75);
+    };
+  }
+
+  function runCompanionRouletteEvent(onDone) {
+    const p = state.players[state.companion.playerIdx], isAng = state.companion.type === 'angel';
+    const modal = document.getElementById('modal-angel-devil'), card = document.getElementById('ad-card');
+    const badge = document.getElementById('ad-badge'), icon = document.getElementById('ad-icon');
+    const title = document.getElementById('ad-title'), desc = document.getElementById('ad-desc'), box = document.getElementById('ad-roulette-box');
+    const spinBtn = document.getElementById('ad-btn-spin'), okBtn = document.getElementById('ad-btn-ok');
+
+    card.className = `event-card ${isAng ? 'fx-angel' : 'fx-devil'}`;
+    badge.textContent = isAng ? '👼 エンジェル・イベント発動！' : '😈 デビル・イベント発動！';
+    badge.style.background = isAng ? '#ca8a04' : '#7e22ce';
+    icon.innerHTML = AssetManager.getCharHTML(isAng ? 'angel' : 'devil', isAng ? '👼' : '😈', 76);
+    title.textContent = `${p.name} の運命ルーレット！`;
+    desc.textContent = isAng
+      ? `持ち現金の 5%・10%・20% を賭けて、3倍(20%) / 2倍(40%) / 1倍(20%) / 0倍(20%)！`
+      : `持ち現金の 5%・10%・20% を賭けて、2倍(20%) / 0.5倍(40%) / 1倍(20%) / 0倍(20%)！`;
+    box.textContent = '運命のルーレットを回そう！';
+    spinBtn.textContent = '🎰 賭け金＆倍率ルーレット！';
+    spinBtn.classList.remove('hidden'); okBtn.classList.add('hidden'); modal.classList.remove('hidden');
+    AssetManager.playSE('alert');
+
+    const startSpin = () => {
+      spinBtn.classList.add('hidden');
+      const finalPct = [5, 10, 20][Math.floor(Math.random() * 3)];
+      const r = Math.random();
+      let finalMult = 1;
+      if (isAng) finalMult = r < 0.20 ? 3 : r < 0.60 ? 2 : r < 0.80 ? 1 : 0;
+      else finalMult = r < 0.20 ? 2 : r < 0.60 ? 0.5 : r < 0.80 ? 1 : 0;
+
+      let ticks = 0;
+      const multSample = isAng ? [3, 2, 1, 0] : [2, 0.5, 1, 0];
+      const timer = setInterval(() => {
+        AssetManager.playSE('dice');
+        box.textContent = `賭け:${[5, 10, 20][Math.floor(Math.random() * 3)]}% × ${multSample[Math.floor(Math.random() * 4)]}倍！`;
+        if (++ticks >= 16) {
+          clearInterval(timer);
+          const safeCash = Math.max(0, p.money);
+          const betAmt = Math.round(safeCash * (finalPct / 100));
+          const returnAmt = Math.round(betAmt * finalMult);
+          const diff = returnAmt - betAmt;
+          p.money += diff; renderStatusSidebar();
+          box.textContent = `賭け:${finalPct}% (${betAmt.toLocaleString()}円) × ${finalMult}倍 ＝ ${diff >= 0 ? '+' : ''}${diff.toLocaleString()}円！`;
+          AssetManager.playSE(diff > 0 ? 'fanfare' : diff < 0 ? 'minus' : 'button');
+          if (diff > 0) AssetManager.triggerFX('positive');
+          okBtn.textContent = '次へ（次の同伴抽選）'; okBtn.classList.remove('hidden');
+          const goNext = () => { AssetManager.playSE('button'); modal.classList.add('hidden'); runCompanionDrawRoulette(onDone); };
+          okBtn.onclick = goNext;
+          if (p.isCpu) setTimeout(goNext, 1600);
+        }
+      }, 75);
+    };
+
+    spinBtn.onclick = startSpin;
+    if (p.isCpu) setTimeout(startSpin, 900);
   }
 
   function advanceAfterSudden() {

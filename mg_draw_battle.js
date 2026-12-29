@@ -1,5 +1,5 @@
 /**
- * mg_draw_battle.js (個人戦用・全員対抗お絵描き対決・CPU自動落書き＋AIハヤト審査版)
+ * mg_draw_battle.js (個人戦用・65種お題＋CPUお題別お絵描き＋AIハヤト審査版)
  */
 window.MiniGames = window.MiniGames || {};
 
@@ -11,14 +11,32 @@ window.MiniGames.draw_battle = function(container, context, onComplete) {
   ];
   const n = players.length;
 
-    const TOPICS = [
-    'ネコ', '富士山', 'アルちゃん（犬）', '自転車', 'ラーメン', 'りんご', '軽トラック', 'サッカーボール',
-    'お寿司', 'パンダ', 'ロケット', '恐竜', '雪だるま', 'ケーキ', 'パトカー', 'ライオン',
-    '新幹線', 'うさぎ', '飛行機', 'たこ焼き', '鏡餅', '鬼', 'イルカ', 'ペンギン',
-    'カブトムシ', 'ソフトクリーム', 'ハンバーガー', '消防車', 'メガネ', 'ギター',
-    'お化け', 'ロボット', 'キリン', 'カメ', '花火', 'おにぎり', 'スイカ', 'ゾウ',
-    'バイク', '窓サッシ', '帽子', '傘', '時計', 'サボテン', 'バナナ', 'いちご'
-  ].map(w => ({ word: w, key: 'cat' }));
+  const TOPICS = [
+    { word: '軽トラック', key: 'car' }, { word: 'パトカー', key: 'car' }, { word: '消防車', key: 'car' },
+    { word: 'バイク', key: 'car' }, { word: '自転車', key: 'car' }, { word: '新幹線', key: 'car' },
+    { word: 'バス', key: 'car' }, { word: 'ブルドーザー', key: 'car' },
+    { word: '窓サッシ', key: 'house' }, { word: '玄関ドア', key: 'house' }, { word: '一軒家', key: 'house' },
+    { word: '城', key: 'house' }, { word: 'テレビ', key: 'house' }, { word: '冷蔵庫', key: 'house' },
+    { word: 'ロケット', key: 'rocket' }, { word: '飛行機', key: 'rocket' }, { word: 'ヘリコプター', key: 'rocket' },
+    { word: 'UFO', key: 'rocket' },
+    { word: '富士山', key: 'mt' }, { word: '雪だるま', key: 'mt' }, { word: '鏡餅', key: 'mt' },
+    { word: 'ソフトクリーム', key: 'mt' }, { word: 'ケーキ', key: 'mt' }, { word: 'おにぎり', key: 'mt' },
+    { word: 'サンタクロース', key: 'mt' }, { word: 'サボテン', key: 'mt' },
+    { word: '太陽', key: 'sun' }, { word: '花火', key: 'sun' }, { word: '時計', key: 'sun' },
+    { word: 'サッカーボール', key: 'sun' }, { word: 'スイカ', key: 'sun' }, { word: 'メガネ', key: 'sun' },
+    { word: 'ネコ', key: 'cat' }, { word: 'アルちゃん（犬）', key: 'cat' }, { word: 'パンダ', key: 'cat' },
+    { word: 'うさぎ', key: 'cat' }, { word: 'ライオン', key: 'cat' }, { word: '恐竜', key: 'cat' },
+    { word: 'キリン', key: 'cat' }, { word: 'ゾウ', key: 'cat' }, { word: 'カブトムシ', key: 'cat' },
+    { word: '鬼', key: 'cat' }, { word: 'お化け', key: 'cat' }, { word: 'ロボット', key: 'cat' },
+    { word: 'イルカ', key: 'fish' }, { word: 'ペンギン', key: 'fish' }, { word: 'カメ', key: 'fish' },
+    { word: 'タコ', key: 'fish' }, { word: '魚', key: 'fish' },
+    { word: 'ラーメン', key: 'bowl' }, { word: 'お寿司', key: 'bowl' }, { word: 'たこ焼き', key: 'bowl' },
+    { word: 'ハンバーガー', key: 'bowl' }, { word: 'りんご', key: 'bowl' }, { word: 'いちご', key: 'bowl' },
+    { word: 'カレーライス', key: 'bowl' }, { word: 'アイスクリーム', key: 'bowl' },
+    { word: 'ギター', key: 'long' }, { word: '傘', key: 'long' }, { word: 'バナナ', key: 'long' },
+    { word: '帽子', key: 'long' }, { word: '門松', key: 'long' }, { word: '鉛筆', key: 'long' },
+    { word: '剣', key: 'long' }, { word: 'スプーン', key: 'long' }
+  ];
 
   window._mgDecks = window._mgDecks || {};
   const lastBattle = localStorage.getItem('last_topic_draw_battle') || '';
@@ -87,7 +105,6 @@ window.MiniGames.draw_battle = function(container, context, onComplete) {
       </div>
     </div>
   `;
-
   const rawCanvases = [];
   const canvases = players.map((_, idx) => {
     const c = document.getElementById(`db-canvas-${idx}`);
@@ -165,14 +182,79 @@ window.MiniGames.draw_battle = function(container, context, onComplete) {
       };
     }
   }
+  function getCpuStrokes(key) {
+    const PATTERNS = {
+      car: [
+        { type: 'line', pts: [[70,150], [70,115], [140,115], [165,80], [245,80], [275,115], [295,115], [295,150]] },
+        { type: 'line', pts: [[175,88], [238,88], [262,115], [175,115], [175,88]] },
+        { type: 'circle', x: 120, y: 162, r: 22 },
+        { type: 'circle', x: 245, y: 162, r: 22 }
+      ],
+      house: [
+        { type: 'line', pts: [[105,60], [255,60], [255,190], [105,190], [105,60]] },
+        { type: 'line', pts: [[180,60], [180,190]] },
+        { type: 'line', pts: [[105,125], [255,125]] },
+        { type: 'line', pts: [[166,110], [166,140]] }
+      ],
+      rocket: [
+        { type: 'line', pts: [[180,35], [145,95], [145,175], [215,175], [215,95], [180,35]] },
+        { type: 'line', pts: [[145,145], [115,185], [145,175]] },
+        { type: 'line', pts: [[215,145], [245,185], [215,175]] },
+        { type: 'circle', x: 180, y: 112, r: 18 },
+        { type: 'line', pts: [[165,175], [180,210], [195,175]] }
+      ],
+      mt: [
+        { type: 'line', pts: [[65,190], [150,70], [210,70], [295,190], [65,190]] },
+        { type: 'line', pts: [[132,96], [156,112], [180,98], [204,112], [228,96]] },
+        { type: 'line', pts: [[110,165], [250,165]] }
+      ],
+      sun: [
+        { type: 'circle', x: 180, y: 120, r: 52 },
+        { type: 'line', pts: [[180,35], [180,58]] },
+        { type: 'line', pts: [[180,182], [180,205]] },
+        { type: 'line', pts: [[95,120], [118,120]] },
+        { type: 'line', pts: [[242,120], [265,120]] },
+        { type: 'line', pts: [[122,62], [138,78]] },
+        { type: 'line', pts: [[222,162], [238,178]] }
+      ],
+      cat: [
+        { type: 'line', pts: [[135,88], [138,48], [166,74]] },
+        { type: 'line', pts: [[225,88], [222,48], [194,74]] },
+        { type: 'circle', x: 180, y: 122, r: 52 },
+        { type: 'circle', x: 160, y: 110, r: 6 },
+        { type: 'circle', x: 200, y: 110, r: 6 },
+        { type: 'line', pts: [[164,142], [180,152], [196,142]] }
+      ],
+      fish: [
+        { type: 'line', pts: [[95,120], [145,78], [215,85], [265,65], [250,120], [265,175], [215,155], [145,162], [95,120]] },
+        { type: 'circle', x: 132, y: 110, r: 7 },
+        { type: 'line', pts: [[168,95], [168,145]] }
+      ],
+      bowl: [
+        { type: 'line', pts: [[95,115], [265,115], [235,185], [125,185], [95,115]] },
+        { type: 'line', pts: [[115,82], [245,68]] },
+        { type: 'line', pts: [[115,96], [245,86]] },
+        { type: 'line', pts: [[145,115], [155,148], [175,115], [195,148]] }
+      ],
+      long: [
+        { type: 'line', pts: [[195,45], [225,45], [175,145], [145,145], [195,45]] },
+        { type: 'circle', x: 155, y: 155, r: 26 },
+        { type: 'line', pts: [[135,175], [175,135]] }
+      ]
+    };
+    return PATTERNS[key] || PATTERNS.cat;
+  }
 
   function drawCpuArt(idx, key, doneCb) {
     const cx = canvases[idx].cx;
     const jit = () => (Math.random() - 0.5) * 14;
-    const strokes = [
-      { type: 'circle', x: 180, y: 125, r: 52 }, { type: 'circle', x: 155, y: 112, r: 7 },
-      { type: 'circle', x: 205, y: 112, r: 7 }, { type: 'line', pts: [[160, 145], [180, 158], [200, 145]] }
-    ];
+    const scale = 0.88 + Math.random() * 0.22;
+    const offX = (Math.random() - 0.5) * 24;
+    const offY = (Math.random() - 0.5) * 18;
+    const tx = (x) => 180 + (x - 180) * scale + offX;
+    const ty = (y) => 120 + (y - 120) * scale + offY;
+
+    const strokes = getCpuStrokes(key);
     let sIdx = 0;
     const anim = setInterval(() => {
       if (sIdx >= strokes.length) {
@@ -180,10 +262,18 @@ window.MiniGames.draw_battle = function(container, context, onComplete) {
       }
       const st = strokes[sIdx++];
       cx.beginPath();
-      if (st.type === 'circle') cx.arc(st.x + jit() * 0.4, st.y + jit() * 0.4, st.r, 0, Math.PI * 2);
-      else { st.pts.forEach((pt, i) => { if (i === 0) cx.moveTo(pt[0] + jit(), pt[1] + jit()); else cx.lineTo(pt[0] + jit(), pt[1] + jit()); }); }
+      if (st.type === 'circle') {
+        cx.arc(tx(st.x) + jit() * 0.35, ty(st.y) + jit() * 0.35, st.r * scale, 0, Math.PI * 2);
+      } else {
+        st.pts.forEach((pt, i) => {
+          const px = tx(pt[0]) + jit();
+          const py = ty(pt[1]) + jit();
+          if (i === 0) cx.moveTo(px, py);
+          else cx.lineTo(px, py);
+        });
+      }
       cx.stroke();
-    }, 250);
+    }, 230);
   }
 
   async function finishAllTurnsAndJudge() {
@@ -202,10 +292,7 @@ window.MiniGames.draw_battle = function(container, context, onComplete) {
 
         statusEl.textContent = `🏆 1位 ${ranked[0].name}！`;
         AssetManager.playSE('plus');
-        bottomMsg.innerHTML = `
-          <div>🥇1位:<b>${ranked[0].name}</b> ／ 🥈2位:<b>${ranked[1]?.name || '-'}</b></div>
-          <div style="font-size:12px;color:#cbd5e1;">💬「${res.comment}」</div>
-        `;
+        bottomMsg.innerHTML = `<div>🥇1位:<b>${ranked[0].name}</b> ／ 🥈2位:<b>${ranked[1]?.name || '-'}</b></div> <div style="font-size:12px;color:#cbd5e1;">💬「${res.comment}」</div>`;
         turnBtns.innerHTML = `<button id="db-ai-ok" class="btn-primary">OK！報酬確定</button>`;
         document.getElementById('db-ai-ok').onclick = () => onComplete({ ranking: ranked });
         return;
@@ -216,7 +303,6 @@ window.MiniGames.draw_battle = function(container, context, onComplete) {
       bottomMsg.textContent = `📱 AIキー未設定：お題「${chosen.word}」の1位→2位をタップ！`;
     }
 
-    // 手動フォールバック
     let p1 = null;
     function renderManual() {
       turnBtns.innerHTML = '';

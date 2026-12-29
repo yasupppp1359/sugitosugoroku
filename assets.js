@@ -16,9 +16,12 @@ const AssetManager = (() => {
     ['円', 'えん、'], ['マス', 'ます、'], ['％', 'ぱーせんと'], ['%', 'ぱーせんと']
   ];
 
-  const CHARS = [
+    const CHARS = [
     { key: 'hayato',  keywords: ['ハヤト'],           file: 'char_hayato',  emoji: '🤖', loadedUrl: null },
+    { key: 'angel',   keywords: ['エンジェル'],       file: 'char_angel',   emoji: '👼', loadedUrl: null },
+    { key: 'devil',   keywords: ['デビル'],           file: 'char_devil',   emoji: '😈', loadedUrl: null },
     { key: 'jiji',    keywords: ['じいじ'],           file: 'char_jiji',    emoji: '🚗', loadedUrl: null },
+
     { key: 'baba',    keywords: ['ばあば'],           file: 'char_baba',    emoji: '📺', loadedUrl: null },
     { key: 'hatsune', keywords: ['はつね'],           file: 'char_hatsune', emoji: '🍳', loadedUrl: null },
     { key: 'rino',    keywords: ['りの'],             file: 'char_rino',    emoji: '👧', loadedUrl: null },

@@ -52,17 +52,17 @@ const AssetManager = (() => {
     { key: 'vivant',     keywords: ['VIVANT', '別班', 'ドラム', '黒須', 'テント', 'ブルーウォーカー', '乃木', '野崎'], file: 'char_vivant', emoji: '🐪', loadedUrl: null }
   ];
 
-  const TOKENS = [
-    { id: 1,  img: 'assets/img/token_1.png',  emoji: '🐶', bg: '#fde68a' },
-    { id: 2,  img: 'assets/img/token_2.png',  emoji: '🪟', bg: '#bae6fd' },
-    { id: 3,  img: 'assets/img/token_3.png',  emoji: '🚗', bg: '#fecaca' },
-    { id: 4,  img: 'assets/img/token_4.png',  emoji: '🏍️', bg: '#ddd6fe' },
-    { id: 5,  img: 'assets/img/token_5.png',  emoji: '⚽', bg: '#bbf7d0' },
-    { id: 6,  img: 'assets/img/token_6.png',  emoji: '🧶', bg: '#fbcfe8' },
-    { id: 7,  img: 'assets/img/token_7.png',  emoji: '🎍', bg: '#fef08a' },
-    { id: 8,  img: 'assets/img/token_8.png',  emoji: '🚀', bg: '#fed7aa' },
-    { id: 9,  img: 'assets/img/token_9.png',  emoji: '👑', bg: '#fef08a' },
-    { id: 10, img: 'assets/img/token_10.png', emoji: '⭐', bg: '#e9d5ff' }
+    const TOKENS = [
+    { id: 1,  img: 'assets/img/token_1_md.png',  emoji: '🐶', bg: '#fde68a' },
+    { id: 2,  img: 'assets/img/token_2_md.png',  emoji: '🪟', bg: '#bae6fd' },
+    { id: 3,  img: 'assets/img/token_3_md.png',  emoji: '🚗', bg: '#fecaca' },
+    { id: 4,  img: 'assets/img/token_4_md.png',  emoji: '🏍️', bg: '#ddd6fe' },
+    { id: 5,  img: 'assets/img/token_5_md.png',  emoji: '⚽', bg: '#bbf7d0' },
+    { id: 6,  img: 'assets/img/token_6_md.png',  emoji: '🧶', bg: '#fbcfe8' },
+    { id: 7,  img: 'assets/img/token_7_md.png',  emoji: '🎍', bg: '#fef08a' },
+    { id: 8,  img: 'assets/img/token_8_md.png',  emoji: '🚀', bg: '#fed7aa' },
+    { id: 9,  img: 'assets/img/token_9_md.png',  emoji: '👑', bg: '#fef08a' },
+    { id: 10, img: 'assets/img/token_10_md.png', emoji: '⭐', bg: '#e9d5ff' }
   ];
 
   const settings = { voice: false, se: true, bgm: true };
@@ -81,11 +81,11 @@ const AssetManager = (() => {
       const sc = document.getElementById('screen-title');
       if (sc) { sc.style.backgroundImage = `url('${url}')`; sc.style.backgroundSize = 'cover'; sc.style.backgroundPosition = 'center'; }
     };
-    checkImage('assets/img/title_bg.jpg', (ok, url) => {
-      if (ok) applyTitleBg(url); else checkImage('assets/img/title_bg.png', (ok2, url2) => { if (ok2) applyTitleBg(url2); });
+        checkImage('assets/img/title_bg_md.png', (ok, url) => {
+      if (ok) applyTitleBg(url); else checkImage('assets/img/title_bg_md.jpg', (ok2, url2) => { if (ok2) applyTitleBg(url2); });
     });
 
-    checkImage('assets/img/title_logo.png', (ok, url) => {
+    checkImage('assets/img/title_logo_md.png', (ok, url) => {
       if (ok) {
         const wrap = document.getElementById('title-logo-wrap');
         if (wrap) wrap.innerHTML = `<img src="${url}" alt="すごろく" style="max-width:95%;max-height:clamp(120px,42vh,200px);margin-bottom:6px;filter:drop-shadow(0 6px 14px rgba(0,0,0,0.28));">`;
@@ -93,9 +93,10 @@ const AssetManager = (() => {
     });
 
     const applyMapBg = (url) => { const vp = document.getElementById('map-viewport'); if (vp) vp.style.backgroundImage = `url('${url}')`; };
-    checkImage('assets/img/map_bg.jpg', (ok, url) => {
-      if (ok) applyMapBg(url); else checkImage('assets/img/map_bg.png', (ok2, url2) => { if (ok2) applyMapBg(url2); });
+    checkImage('assets/img/map_bg_md.png', (ok, url) => {
+      if (ok) applyMapBg(url); else checkImage('assets/img/map_bg_md.jpg', (ok2, url2) => { if (ok2) applyMapBg(url2); });
     });
+
 
     CHARS.forEach(c => {
       checkImage(`assets/img/${c.file}.png`, (ok, url) => {

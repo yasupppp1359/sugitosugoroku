@@ -182,10 +182,11 @@ window.MiniGames.bowl_solo = function(container, context, onComplete) {
     rollStartMs = Date.now();
     dragging = false;
     AssetManager.playSE('jump');
-    Body.setVelocity(ball, {
-      x: Math.max(-14, Math.min(14, vx)),
-      y: Math.min(-12, Math.max(-26, vy))
+        Body.setVelocity(ball, {
+      x: Math.max(-11, Math.min(11, vx)),
+      y: Math.min(-8.5, Math.max(-18.5, vy))
     });
+
   }
 
   function toLanePos(e) {
@@ -227,8 +228,11 @@ window.MiniGames.bowl_solo = function(container, context, onComplete) {
       const dt = Math.max(16, last.t - first.t);
       const dx = last.x - first.x;
       const dy = last.y - first.y;
-      if (dy < -18) {
-        launchBall((dx / dt) * 16, (dy / dt) * 20);
+            if (dy < -18) {
+        let vx = (dx / dt) * 12;
+        const vy = (dy / dt) * 15.5;
+        if (Math.abs(dx) < 20) vx = 0;
+        launchBall(vx, vy);
       }
     }
   });

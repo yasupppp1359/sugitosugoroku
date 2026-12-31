@@ -548,16 +548,18 @@ const SoloSugoroku = (() => {
 
     tiles[50] = { id: 50, type: 'goal', label: '50待機', icon: '🏁' };
 
+        // 【変更後】計5マス（10%）※前半3マス・後半2マス
     const z2First = shuffleArr([
       ...Array(6).fill('plus'), ...Array(6).fill('minus'),
       ...Array(5).fill('steal'), ...Array(2).fill('move'),
       ...Array(3).fill('invest'), ...Array(3).fill('minigame')
     ]);
     const z2Second = shuffleArr([
-      ...Array(6).fill('plus'), ...Array(6).fill('minus'),
+      ...Array(7).fill('plus'), ...Array(6).fill('minus'),
       ...Array(5).fill('steal'), ...Array(1).fill('move'),
-      ...Array(4).fill('invest'), ...Array(3).fill('minigame')
+      ...Array(4).fill('invest'), ...Array(2).fill('minigame')
     ]);
+
     [...z2First, ...z2Second].forEach((tp, idx) => { tiles[51 + idx] = makeTileObj(51 + idx, tp); });
 
     const z3First = shuffleArr([
@@ -1385,7 +1387,7 @@ const SoloSugoroku = (() => {
       return;
     }
     const curP = state.players[state.turnIdx];
-    if (!skipSudden && curP.pos >= 101 && !curP.goalRank && Math.random() < 0.20) {
+    if (!skipSudden && curP.pos >= 101 && !curP.goalRank && Math.random() < 0.25) {
       triggerZone3SuddenEvent();
       return;
     }
@@ -1505,7 +1507,7 @@ const SoloSugoroku = (() => {
     AssetManager.playSE('alert');
     AssetManager.triggerFX('confetti');
 
-    const weightedPool = [1, 2, 3, 4, 5, 6, 6, 6, 7, 8];
+    const weightedPool = [1, 2, 3, 4, 5, 6, 6, 7, 8, 1];
     const kind = weightedPool[Math.floor(Math.random() * weightedPool.length)];
     let title = '', desc = '', eff = '';
 
